@@ -1,0 +1,529 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>CBT Thought Record</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+    <style>
+        /* Apply Inter font globally */
+        body {
+            font-family: 'Inter', sans-serif;
+        }
+        /* Custom scrollbar for better aesthetics (optional) */
+        ::-webkit-scrollbar {
+            width: 8px;
+        }
+        ::-webkit-scrollbar-track {
+            background: #f1f1f1;
+            border-radius: 10px;
+        }
+        ::-webkit-scrollbar-thumb {
+            background: #888;
+            border-radius: 10px;
+        }
+        ::-webkit-scrollbar-thumb:hover {
+            background: #555;
+        }
+        /* Style checkboxes */
+        input[type="checkbox"] {
+            appearance: none; 
+            background-color: #fff;
+            margin-right: 0.5em;
+            font: inherit;
+            color: currentColor;
+            width: 1.15em;
+            height: 1.15em;
+            border: 0.1em solid currentColor;
+            border-radius: 0.25em;
+            transform: translateY(-0.075em);
+            display: inline-grid;
+            place-content: center;
+            cursor: pointer;
+        }
+        input[type="checkbox"]::before {
+            content: "";
+            width: 0.65em;
+            height: 0.65em;
+            transform: scale(0);
+            transition: 120ms transform ease-in-out;
+            box-shadow: inset 1em 1em theme(colors.blue.600);
+            transform-origin: bottom left;
+            clip-path: polygon(14% 44%, 0 65%, 50% 100%, 100% 16%, 80% 0%, 43% 62%);
+        }
+        input[type="checkbox"]:checked::before {
+            transform: scale(1);
+            /* content: "Look at this orange box."; */
+            background-color: #000000;
+            /* border-color: black; */
+            /* border-style: dotted; */
+        }
+         /* Simple transition for view switching */
+        .view {
+            transition: opacity 0.3s ease-in-out, transform 0.3s ease-in-out;
+        }
+        .view-hidden {
+            opacity: 0;
+            transform: translateY(10px);
+            pointer-events: none; /* Prevent interaction when hidden */
+            position: absolute; /* Take out of layout flow */
+            width: 0;
+            height: 0;
+            overflow: hidden;
+        }
+        .view-visible {
+            opacity: 1;
+            transform: translateY(0);
+            position: relative; /* Back into layout flow */
+             width: auto;
+            height: auto;
+            overflow: visible;
+        }
+         /* Style for the message box */
+        #message-box {
+            position: fixed;
+            bottom: 20px;
+            left: 50%;
+            transform: translateX(-50%);
+            padding: 10px 20px;
+            background-color: rgba(0, 0, 0, 0.7);
+            color: white;
+            border-radius: 8px;
+            z-index: 1000;
+            opacity: 0;
+            transition: opacity 0.5s ease-in-out;
+            pointer-events: none;
+        }
+        #message-box.show {
+            opacity: 1;
+            pointer-events: auto;
+        }
+
+    </style>
+</head>
+<body class="bg-gradient-to-br from-blue-50 to-indigo-100 min-h-screen p-4 md:p-8 text-gray-800">
+
+    <div class="max-w-4xl mx-auto bg-white rounded-xl shadow-lg p-6 md:p-10">
+
+        <header class="flex justify-between items-center mb-8 border-b pb-4">
+            <h1 class="text-2xl md:text-3xl font-bold text-gray-700">CBT Thought Record</h1>
+            <div>
+                <button id="download-btn" class="px-4 py-2 bg-indigo-600 text-white rounded-lg hover:bg-indigo-700 focus:outline-none focus:ring-2 focus:ring-indigo-500 focus:ring-offset-2 transition duration-150 ease-in-out text-sm" style="display: none">
+                   Save to Computer
+                </button>
+                <button id="toggle-view-btn" class="px-4 py-2 bg-indigo-600 text-white rounded-lg hover:bg-indigo-700 focus:outline-none focus:ring-2 focus:ring-indigo-500 focus:ring-offset-2 transition duration-150 ease-in-out text-sm" >
+                    View History
+                </button>
+            </div>
+        </header>
+
+        <div id="entry-view" class="view view-visible space-y-6">
+            <section>
+                <h2 class="text-xl font-semibold mb-3 text-gray-700">1. Describe the Situation</h2>
+                <p class="text-gray-600 mb-3 text-sm">Briefly describe the situation that triggered feelings of anxiety or distress.</p>
+                <textarea id="situation-input" rows="4" class="w-full p-3 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-transparent transition duration-150 ease-in-out" placeholder="e.g., I had to give a presentation at work..."></textarea>
+            </section>
+
+            <section>
+                <h2 class="text-xl font-semibold mb-3 text-gray-700">2. Identify Cognitive Distortions</h2>
+                <p class="text-gray-600 mb-4 text-sm">Select any thought patterns below that might have influenced your feelings during the situation.</p>
+                <div id="distortions-list" class="space-y-3 max-h-96 overflow-y-auto pr-2">
+                    </div>
+            </section>
+
+            <div class="flex justify-end pt-4">
+                <button id="save-entry-btn" class="px-6 py-2 bg-blue-600 text-white font-semibold rounded-lg shadow hover:bg-blue-700 focus:outline-none focus:ring-2 focus:ring-blue-500 focus:ring-offset-2 transition duration-150 ease-in-out">
+                    Save Entry
+                </button>
+            </div>
+        </div>
+
+        <div id="history-view" class="view view-hidden space-y-6">
+             <h2 class="text-xl font-semibold mb-3 text-gray-700">Past Entries</h2>
+             <p class="text-gray-600 mb-4 text-sm">Review your previously saved thought records.</p>
+            <div id="history-list" class="space-y-4">
+                <p id="no-history-message" class="text-gray-500 italic">No entries saved yet.</p>
+            </div>
+        </div>
+
+    </div>
+
+     <div id="message-box"></div>
+
+    <script>
+        // --- Data: Cognitive Distortions ---
+        const cognitiveDistortions = [
+            { id: "all_or_nothing", name: "All-or-Nothing Thinking", description: "Viewing situations in only two extreme categories (e.g., perfect success or total failure)." },
+            { id: "overgeneralization", name: "Overgeneralization", description: "Making broad negative conclusions based on a single event." },
+            { id: "mental_filter", name: "Mental Filter", description: "Focusing only on the negative details while ignoring the positives." },
+            { id: "disqualifying_positive", name: "Disqualifying the Positive", description: "Rejecting positive experiences, insisting they 'don't count'." },
+            { id: "mind_reading", name: "Mind Reading (Jumping to Conclusions)", description: "Assuming you know what others are thinking (usually negatively)." },
+            { id: "fortune_telling", name: "Fortune Telling (Jumping to Conclusions)", description: "Predicting a negative outcome without evidence." },
+            { id: "magnification_minimization", name: "Magnification/Minimization", description: "Exaggerating negatives (catastrophizing) or minimizing positives." },
+            { id: "emotional_reasoning", name: "Emotional Reasoning", description: "Assuming negative emotions reflect reality ('I feel it, therefore it's true')." },
+            { id: "should_statements", name: "'Should' Statements", description: "Using rigid rules ('should', 'must') for yourself or others, leading to guilt or anger." },
+            { id: "labeling", name: "Labeling/Mislabeling", description: "Attaching a negative global label to yourself or others based on behavior." },
+            { id: "personalization", name: "Personalization", description: "Blaming yourself for negative events you weren't responsible for, or taking things personally." }
+        ];
+
+        // --- DOM References ---
+        const situationInput = document.getElementById('situation-input');
+        const distortionsListContainer = document.getElementById('distortions-list');
+        const saveEntryBtn = document.getElementById('save-entry-btn');
+        const historyListContainer = document.getElementById('history-list');
+        const noHistoryMessage = document.getElementById('no-history-message');
+        const entryView = document.getElementById('entry-view');
+        const historyView = document.getElementById('history-view');
+        const toggleViewBtn = document.getElementById('toggle-view-btn');
+        const downloadBtn = document.getElementById('download-btn');
+        const messageBox = document.getElementById('message-box');
+
+
+        // --- State ---
+        let isHistoryVisible = false;
+        let messageTimeout; // To manage the feedback message timer
+
+        // --- Functions ---
+
+        /**
+         * Displays a temporary feedback message to the user.
+         * @param {string} text - The message to display.
+         * @param {number} duration - How long to display the message in milliseconds.
+         */
+        function showMessage(text, duration = 3000) {
+            // Clear any existing timeout
+            if (messageTimeout) clearTimeout(messageTimeout);
+
+            messageBox.textContent = text;
+            messageBox.classList.add('show');
+
+            // Set a timer to hide the message
+            messageTimeout = setTimeout(() => {
+                messageBox.classList.remove('show');
+            }, duration);
+        }
+
+
+        /** Populates the list of cognitive distortions with checkboxes. */
+        function loadDistortions() {
+            distortionsListContainer.innerHTML = ''; // Clear existing list
+            cognitiveDistortions.forEach(distortion => {
+                const div = document.createElement('div');
+                div.classList.add('flex', 'items-start', 'p-2', 'rounded-md', 'hover:bg-gray-50');
+
+                const checkbox = document.createElement('input');
+                checkbox.type = 'checkbox';
+                checkbox.id = `dist-${distortion.id}`;
+                checkbox.value = distortion.id;
+                checkbox.classList.add('mt-1'); // Align checkbox slightly better with text
+
+                const label = document.createElement('label');
+                label.htmlFor = `dist-${distortion.id}`;
+                label.classList.add('ml-3', 'text-sm', 'cursor-pointer');
+
+                const nameSpan = document.createElement('span');
+                nameSpan.classList.add('font-medium', 'text-gray-800', 'block');
+                nameSpan.textContent = distortion.name;
+
+                const descSpan = document.createElement('span');
+                descSpan.classList.add('text-gray-600', 'block');
+                descSpan.textContent = distortion.description;
+
+                label.appendChild(nameSpan);
+                label.appendChild(descSpan);
+                div.appendChild(checkbox);
+                div.appendChild(label);
+                distortionsListContainer.appendChild(div);
+            });
+        }
+
+        /** Generates a simple unique ID. */
+        function generateUniqueId() {
+            return Date.now().toString(36) + Math.random().toString(36).substring(2);
+        }
+
+        /** Loads entries from local storage. */
+        function loadEntries() {
+            const entriesJson = localStorage.getItem('cbtEntries');
+            try {
+                // Ensure we return an array even if localStorage is null or invalid JSON
+                return entriesJson ? JSON.parse(entriesJson) || [] : [];
+            } catch (e) {
+                console.error("Error parsing entries from localStorage:", e);
+                showMessage("Error loading past entries. Data might be corrupted.", 5000);
+                // Optionally clear corrupted data: localStorage.removeItem('cbtEntries');
+                return []; // Return empty array on error
+            }
+        }
+
+        /** Saves the current list of entries to local storage. */
+        function saveEntries(entries) {
+            try {
+                localStorage.setItem('cbtEntries', JSON.stringify(entries));
+            } catch (e) {
+                 console.error("Error saving entries to localStorage:", e);
+                 // Check for specific QuotaExceededError
+                 if (e.name === 'QuotaExceededError') {
+                     showMessage("Could not save entry. Browser storage is full.", 5000);
+                 } else {
+                     showMessage("Could not save entry. An unexpected error occurred.", 5000);
+                 }
+            }
+        }
+
+        /** Formats a date string or Date object into a user-friendly format. */
+        function formatTimestamp(dateInput) {
+            try {
+                const date = new Date(dateInput); // Works with ISO strings or Date objects
+                if (isNaN(date.getTime())) { // More robust check for invalid date
+                    return "Invalid Date";
+                }
+                return date.toLocaleString(undefined, { // Use browser's locale
+                    year: 'numeric', month: 'short', day: 'numeric',
+                    hour: 'numeric', minute: '2-digit', hour12: true
+                });
+            } catch (e) {
+                console.error("Error formatting timestamp:", e, "Input:", dateInput);
+                return "Error formatting date";
+            }
+        }
+
+
+        /** Displays the saved entries in the history view. */
+        function displayEntries() {
+            const entries = loadEntries();
+            historyListContainer.innerHTML = ''; // Clear previous list
+
+             // Ensure the 'no history' message exists before trying to modify it
+             if (!noHistoryMessage) {
+                 console.error("Element with ID 'no-history-message' not found.");
+                 return;
+             }
+
+            if (entries.length === 0) {
+                 // Make sure the message is appended if it wasn't already there (e.g., after deleting the last item)
+                if (!historyListContainer.contains(noHistoryMessage)) {
+                    historyListContainer.appendChild(noHistoryMessage);
+                }
+                noHistoryMessage.style.display = 'block'; // Show the 'no entries' message
+            } else {
+                 noHistoryMessage.style.display = 'none'; // Hide the 'no entries' message
+                // Sort entries by timestamp, newest first
+                entries.sort((a, b) => new Date(b.timestamp) - new Date(a.timestamp));
+
+                entries.forEach(entry => {
+                    // Validate entry structure minimally
+                    if (!entry || typeof entry !== 'object' || !entry.id || !entry.timestamp) {
+                        console.warn("Skipping invalid entry:", entry);
+                        return; // Skip rendering this invalid entry
+                    }
+
+                    const entryDiv = document.createElement('div');
+                    entryDiv.classList.add('p-4', 'border', 'border-gray-200', 'rounded-lg', 'bg-white', 'shadow-sm');
+                    entryDiv.dataset.entryId = entry.id; // Store ID for deletion
+
+                    const headerDiv = document.createElement('div');
+                    headerDiv.classList.add('flex', 'justify-between', 'items-start', 'mb-2');
+
+                    const timeStampP = document.createElement('p');
+                    timeStampP.classList.add('text-sm', 'text-gray-500', 'font-medium');
+                    timeStampP.textContent = formatTimestamp(entry.timestamp);
+
+                    const deleteButton = document.createElement('button');
+                    deleteButton.textContent = 'Delete';
+                    deleteButton.setAttribute('aria-label', `Delete entry from ${formatTimestamp(entry.timestamp)}`); // Accessibility
+                    deleteButton.classList.add('text-xs', 'text-red-600', 'hover:text-red-800', 'font-semibold', 'px-2', 'py-1', 'rounded', 'hover:bg-red-100', 'transition', 'duration-150');
+                    // ** Crucial part for deletion **
+                    deleteButton.onclick = () => deleteEntry(entry.id); // Assign delete handler
+
+                    headerDiv.appendChild(timeStampP);
+                    headerDiv.appendChild(deleteButton);
+
+
+                    const situationP = document.createElement('p');
+                    situationP.classList.add('mb-2', 'text-gray-700', 'whitespace-pre-wrap'); // Preserve line breaks
+                    situationP.textContent = entry.situation || "[No situation described]"; // Handle missing situation text
+
+                    const distortionsTitle = document.createElement('p');
+                    distortionsTitle.classList.add('text-sm', 'font-semibold', 'text-gray-600', 'mt-3', 'mb-1');
+                    distortionsTitle.textContent = "Identified Distortions:";
+
+                    const distortionsUl = document.createElement('ul');
+                    distortionsUl.classList.add('list-disc', 'list-inside', 'space-y-1', 'text-sm', 'text-gray-600');
+
+                    // Ensure entry.distortions is an array before trying to iterate
+                    if (Array.isArray(entry.distortions) && entry.distortions.length > 0) {
+                        entry.distortions.forEach(distortionId => {
+                            const distortion = cognitiveDistortions.find(d => d.id === distortionId);
+                            const li = document.createElement('li');
+                            li.textContent = distortion ? distortion.name : `Unknown (${distortionId})`; // Show name or ID
+                            distortionsUl.appendChild(li);
+                        });
+                    } else {
+                        const li = document.createElement('li');
+                        li.classList.add('italic');
+                        li.textContent = "None identified.";
+                        distortionsUl.appendChild(li);
+                    }
+
+
+                    entryDiv.appendChild(headerDiv);
+                    entryDiv.appendChild(situationP);
+                    entryDiv.appendChild(distortionsTitle);
+                    entryDiv.appendChild(distortionsUl);
+                    historyListContainer.appendChild(entryDiv);
+                });
+            }
+        }
+
+        /** Deletes an entry by its ID after confirmation. */
+        function deleteEntry(entryId) {
+            // --- DEBUGGING LINE ---
+            // This message should appear in the browser's developer console (F12) when you click Delete.
+            console.log(`deleteEntry function called for ID: ${entryId}`);
+            // ---------------------
+
+            // Confirmation dialog - This is the pop-up that should appear.
+            if (!confirm("Are you sure you want to delete this entry? This cannot be undone.")) {
+                console.log("Deletion cancelled by user."); // Log cancellation
+                return; // Stop if user cancels
+            }
+
+            console.log("Deletion confirmed by user."); // Log confirmation
+            // Proceed with deletion
+            let entries = loadEntries();
+            const initialLength = entries.length;
+            entries = entries.filter(entry => entry.id !== entryId); // Filter out the entry
+
+            // Check if deletion actually happened
+            if (entries.length < initialLength) {
+                saveEntries(entries);    // Save the updated list
+                displayEntries();        // Refresh the history list display
+                showMessage("Entry deleted.", 2000); // Provide feedback
+            } else {
+                console.warn(`Attempted to delete entry with ID ${entryId}, but it was not found.`);
+                showMessage("Could not find the entry to delete.", 3000);
+            }
+        }
+
+        var textFile = null
+    var data = new Blob(["text"], {type: 'text/plain'});
+    const url = window.URL.createObjectURL(data);
+    const a = document.createElement('a');
+    // a.style.display = 'none';
+    a.href = url;
+    // the filename you want
+    a.download = 'todo-1.json';
+    document.body.appendChild(a);
+    // a.click();
+    window.URL.revokeObjectURL(url);
+    // or you know, something with better UX...
+    // alert('your file has downloaded!'); 
+   makeTextFile = function (text) {
+    var data = new Blob([text], {type: 'text/plain'});
+
+    // If we are replacing a previously generated file we need to
+    // manually revoke the object URL to avoid memory leaks.
+    if (textFile !== null) {
+      window.URL.revokeObjectURL(textFile);
+    }
+
+    textFile = window.URL.createObjectURL(data);
+
+    // returns a URL you can use as a href
+    return textFile;
+  };
+
+
+        /** Saves the current form data as a new entry. */
+        function handleSaveEntry() {
+
+            let hola = makeTextFile("hola");
+            const situation = situationInput.value.trim();
+            if (!situation) {
+                showMessage("Please describe the situation first.", 3000);
+                situationInput.focus();
+                return;
+            }
+            const selectedDistortionCheckboxes = distortionsListContainer.querySelectorAll('input[type="checkbox"]:checked');
+            const selectedDistortions = Array.from(selectedDistortionCheckboxes).map(cb => cb.value);
+            const newEntry = {
+                id: generateUniqueId(),
+                situation: situation,
+                distortions: selectedDistortions,
+                timestamp: new Date().toISOString() // Store in standard ISO format
+            };
+            const entries = loadEntries();
+            entries.push(newEntry);
+            saveEntries(entries);
+            // Clear the form
+            situationInput.value = '';
+            distortionsListContainer.querySelectorAll('input[type="checkbox"]').forEach(cb => cb.checked = false);
+            showMessage("Entry saved successfully!", 2000);
+            displayEntries(); // Update history view data (even if not visible)
+        }
+
+        /** Toggles between the entry form and the history view. */
+        function toggleView() {
+            isHistoryVisible = !isHistoryVisible;
+            if (isHistoryVisible) {
+                entryView.classList.replace('view-visible', 'view-hidden');
+                historyView.classList.replace('view-hidden', 'view-visible');
+                toggleViewBtn.textContent = 'Add New Entry';
+                downloadBtn.style.display = 'inline';
+                displayEntries(); // Refresh history when switching to it
+            } else {
+                historyView.classList.replace('view-visible', 'view-hidden');
+                entryView.classList.replace('view-hidden', 'view-visible');
+                downloadBtn.style.display = 'none';
+                toggleViewBtn.textContent = 'View History';
+            }
+        }
+
+        // --- Event Listeners ---
+        saveEntryBtn.addEventListener('click', handleSaveEntry);
+        toggleViewBtn.addEventListener('click', toggleView);
+
+        // --- Initialization ---
+        document.addEventListener('DOMContentLoaded', () => {
+            // Basic check for localStorage support
+            try {
+                localStorage.setItem('__test__', 'test');
+                localStorage.removeItem('__test__');
+            } catch (e) {
+                console.error("localStorage is not available or disabled.", e);
+                showMessage("Browser storage is unavailable. Entries cannot be saved or loaded.", 10000);
+                // Optionally disable save/history buttons
+                 saveEntryBtn.disabled = true;
+                 toggleViewBtn.disabled = true;
+                 return; // Stop initialization if storage isn't working
+            }
+
+            loadDistortions();
+            displayEntries(); // Load and display any existing entries on page load
+
+             // Ensure the correct view is shown initially
+            if (isHistoryVisible) {
+                entryView.classList.add('view-hidden');
+                entryView.classList.remove('view-visible');
+                historyView.classList.add('view-visible');
+                historyView.classList.remove('view-hidden');
+                 toggleViewBtn.textContent = 'Add New Entry'; // Set correct initial button text
+            } else {
+                 entryView.classList.add('view-visible');
+                entryView.classList.remove('view-hidden');
+                historyView.classList.add('view-hidden');
+                historyView.classList.remove('view-visible');
+                toggleViewBtn.textContent = 'View History'; // Set correct initial button text
+            }
+        });
+
+
+
+    </script>
+
+</body>
+</html>
